@@ -1,0 +1,16 @@
+node_modules/
+data/
+.env
+.env.*
+.DS_Store
+*.log
+android/.gradle/
+android/build/
+android/app/build/
+android/app/release/
+android/captures/
+android/.idea/
+*.apk
+*.aab
+release/
+dist/

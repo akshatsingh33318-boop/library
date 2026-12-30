@@ -1,0 +1,33 @@
+{
+  "name": "library",
+  "version": "1.0.0",
+  "description": "library — Kindle-style mobile & desktop book reader PWA + Android app",
+  "main": "server.js",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "start": "node server.js",
+    "cap:sync": "npm run build && npx cap sync",
+    "lint:rules": "eslint firestore.rules"
+  },
+  "keywords": ["library", "kindle", "reader", "pdf", "pwa", "capacitor"],
+  "type": "module",
+  "dependencies": {
+    "bing-translate-api": "^4.3.1",
+    "express": "^5.2.1",
+    "firebase-admin": "^13.8.0",
+    "google-translate-api-x": "^10.7.3",
+    "msedge-tts": "^2.1.1"
+  },
+  "devDependencies": {
+    "@capacitor/android": "^8.0.0",
+    "@capacitor/cli": "^8.3.0",
+    "@capacitor/core": "^8.3.0",
+    "@firebase/eslint-plugin-security-rules": "0.0.2",
+    "eslint": "^9.0.0",
+    "firebase": "^12.11.0",
+    "pdfjs-dist": "^5.5.207",
+    "tesseract.js": "^7.0.0",
+    "vite": "^8.0.0"
+  }
+}

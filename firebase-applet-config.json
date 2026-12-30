@@ -1,0 +1,11 @@
+{
+  "apiKey": "AIzaSyBLfRkgKbbxBMC2kZo03hmcYvyCquB_P_0",
+  "appId": "1:839998914966:web:1c29a1a9c00eca6c6d1db7",
+  "authDomain": "refreshing-gist-b4flp.firebaseapp.com",
+  "messagingSenderId": "839998914966",
+  "projectId": "refreshing-gist-b4flp",
+  "projectNumber": "839998914966",
+  "storageBucket": "refreshing-gist-b4flp.firebasestorage.app",
+  "version": "2",
+  "firestoreDatabaseId": "library-db"
+}

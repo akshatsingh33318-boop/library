@@ -1,0 +1,473 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, viewport-fit=cover" />
+  <title>library — Personal Book Reader</title>
+  <meta name="description" content="library — Mobile Kindle-style book reader for PDF and JPEG books with 3D page turning, zoom, translation, and podcast-style listening." />
+  <meta name="theme-color" content="#000000" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="library" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="icon" type="image/png" href="/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+</head>
+<body>
+  <div id="app">
+    <!-- ==================== AUTH SCREEN ==================== -->
+    <section id="auth-view" class="view auth-view" aria-label="Sign in to library">
+      <button id="auth-theme-btn" class="icon-btn floating-theme-btn" type="button" title="Switch Light/Dark Theme" aria-label="Switch Light or Dark Theme">
+        <span class="theme-icon-sun" aria-hidden="true">☀</span>
+        <span class="theme-icon-moon" aria-hidden="true">☾</span>
+      </button>
+
+      <div class="auth-card">
+        <div class="auth-brand">
+          <div class="logo-frame">
+            <img src="/logo.jpg" alt="library logo" class="brand-logo-img" />
+          </div>
+          <h1 class="auth-title">library</h1>
+          <p class="auth-subtitle">Your pocket Kindle-style reading sanctuary</p>
+        </div>
+
+        <div id="signin-panel" class="auth-form">
+          <p class="auth-info-note">
+            Sign in free with Google to sync your books, notes, Hindi translations, and podcast audio across Android, Mac, iPad &amp; iPhone.
+          </p>
+          <button id="google-signin-btn" class="google-signin-btn" type="button">
+            <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
+              <path fill="#4285F4" d="M23.745 12.27c0-.79-.07-1.54-.19-2.27H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-8.97Z"/>
+              <path fill="#34A853" d="M12 24c3.3 0 6.08-1.09 8.1-2.96l-3.88-3.05c-1.1.74-2.51 1.18-4.22 1.18-3.24 0-5.99-2.19-6.97-5.13H1.04v3.14C3.05 21.18 7.21 24 12 24Z"/>
+              <path fill="#FBBC05" d="M5.03 14.04A7.22 7.22 0 0 1 4.65 12c0-.71.13-1.4.38-2.04V6.82H1.04A11.98 11.98 0 0 0 0 12c0 1.94.46 3.77 1.04 5.18l3.99-3.14Z"/>
+              <path fill="#EA4335" d="M12 4.75c1.79 0 3.41.62 4.68 1.83l3.5-3.5C18.07 1.19 15.3 0 12 0 7.21 0 3.05 2.82 1.04 6.82l3.99 3.14C6.01 6.94 8.76 4.75 12 4.75Z"/>
+            </svg>
+            <span>Continue with Google</span>
+          </button>
+          <a id="open-browser-signin-link" class="ghost-btn full-btn" href="#" target="_blank" rel="noopener noreferrer" hidden>Open in Browser to Sign In</a>
+          <p id="signin-error" class="form-error" hidden></p>
+          <p id="offline-auth-hint" class="setting-hint" hidden>Offline mode: connect to the internet once to sign in, then save books for offline reading.</p>
+        </div>
+
+        <form id="profile-setup-form" class="auth-form" hidden autocomplete="on">
+          <p class="auth-info-note">Welcome! Enter your name and mobile number to finish setting up your reader profile.</p>
+          <div class="field">
+            <label for="profile-name-input">Full Name</label>
+            <input id="profile-name-input" type="text" placeholder="e.g. Akshat Singh" required />
+          </div>
+          <div class="field">
+            <label for="profile-phone-input">Phone Number</label>
+            <input id="profile-phone-input" type="tel" inputmode="numeric" placeholder="10-digit mobile number" required />
+          </div>
+          <p id="profile-error" class="form-error" hidden></p>
+          <button id="profile-submit-btn" class="primary-btn full-btn" type="submit">Save &amp; Enter library</button>
+          <button id="profile-signout-btn" class="ghost-btn full-btn" type="button">Switch Google Account</button>
+        </form>
+      </div>
+    </section>
+
+    <!-- ==================== BOOKSHELF SCREEN ==================== -->
+    <section id="shelf-view" class="view shelf-view" hidden aria-label="Bookshelf">
+      <header class="topbar">
+        <div class="topbar-left">
+          <div class="mini-logo-badge">
+            <img src="/logo.jpg" alt="library" />
+          </div>
+          <div class="brand-text">
+            <h1 class="app-name">library</h1>
+            <span id="shelf-role-label" class="role-sub">Reader</span>
+          </div>
+        </div>
+
+        <div class="topbar-actions">
+          <span id="offline-status-pill" class="offline-pill" hidden>Offline Mode</span>
+          <button id="shelf-theme-btn" class="icon-btn" type="button" title="Toggle Light / Dark Theme" aria-label="Toggle Light or Dark Theme">
+            <span class="theme-icon-sun" aria-hidden="true">☀</span>
+            <span class="theme-icon-moon" aria-hidden="true">☾</span>
+          </button>
+
+          <button id="open-add-book-btn" class="primary-btn compact-btn" type="button" hidden>
+            <span aria-hidden="true">+</span> Add Book
+          </button>
+
+          <button id="account-menu-btn" class="account-pill" type="button" aria-haspopup="true" aria-expanded="false">
+            <span id="account-avatar" class="avatar-dot">A</span>
+            <span id="account-name-label" class="account-name">Account</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Account dropdown popover -->
+      <div id="account-popover" class="popover-menu" hidden>
+        <div class="popover-user-info">
+          <strong id="pop-user-name">User</strong>
+          <span id="pop-user-phone" class="muted-text"></span>
+          <span id="pop-user-badge" class="role-tag">Reader</span>
+        </div>
+        <div class="popover-divider"></div>
+        <button id="install-pwa-btn" class="popover-item" type="button" hidden>Install App on Device</button>
+        <button id="logout-btn" class="popover-item danger-text" type="button">Sign Out</button>
+      </div>
+
+      <main class="shelf-main">
+        <div class="shelf-controls">
+          <div class="search-box">
+            <span class="search-icon" aria-hidden="true">⌕</span>
+            <input id="shelf-search" type="search" placeholder="Search books on your shelf..." aria-label="Search books" />
+          </div>
+          <div class="shelf-stats">
+            <span id="shelf-count" class="muted-text">0 books</span>
+          </div>
+        </div>
+
+        <!-- Category / Collection Filter Pills -->
+        <div id="category-pills" class="category-pills" role="tablist" aria-label="Book categories"></div>
+
+        <div id="shelf-empty" class="empty-state" hidden>
+          <img src="/logo.jpg" alt="library" class="empty-logo" />
+          <h2>Your shelf is waiting</h2>
+          <p id="shelf-empty-desc">Books added by the founder will appear here with their front cover.</p>
+        </div>
+
+        <div id="books-grid" class="books-grid" aria-live="polite"></div>
+      </main>
+    </section>
+
+    <!-- ==================== 3D BOOK OPENING STAGE ==================== -->
+    <div id="book-open-stage" class="book-open-stage" hidden aria-hidden="true">
+      <div class="open-stage-backdrop"></div>
+      <div class="book-3d-volume" id="book-3d-volume">
+        <div class="book-3d-pages-bed">
+          <div class="book-3d-first-page">
+            <div class="preview-page-inner">
+              <span id="opening-book-tag" class="opening-tag">OPENING BOOK</span>
+              <h2 id="opening-page-title">Book Title</h2>
+              <p id="opening-page-excerpt">Turning to your page...</p>
+            </div>
+          </div>
+          <div class="book-3d-edge-stack"></div>
+        </div>
+        <div class="book-3d-cover-leaf" id="book-3d-cover-leaf">
+          <div class="cover-front">
+            <img id="opening-cover-img" src="" alt="" />
+            <div class="cover-spine-crease"></div>
+          </div>
+          <div class="cover-inside-flyleaf">
+            <p class="flyleaf-label">library Edition</p>
+            <h3 id="flyleaf-title"></h3>
+            <p id="flyleaf-author"></p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== KINDLE FULL-SCREEN READER ==================== -->
+    <section id="reader-view" class="view reader-view" hidden aria-label="Book Reader">
+      <header class="reader-topbar">
+        <div class="reader-top-left">
+          <button id="back-to-shelf-btn" class="icon-btn" type="button" title="Back to Bookshelf" aria-label="Back to Bookshelf">
+            ←
+          </button>
+          <div class="reader-book-meta">
+            <h2 id="reader-book-title" class="reader-title">Book Title</h2>
+            <span id="reader-page-subtitle" class="reader-sub">Page 1 of 1</span>
+          </div>
+        </div>
+
+        <div class="reader-top-actions">
+          <button id="reader-toc-btn" class="icon-btn" type="button" title="Table of Contents, Bookmarks &amp; Notes" aria-label="Contents and Notes">
+            ☰
+          </button>
+          <button id="reader-bookmark-btn" class="icon-btn" type="button" title="Bookmark this page" aria-label="Bookmark this page">
+            <span id="bookmark-glyph">🔖</span>
+          </button>
+          <button id="reader-translate-btn" class="icon-btn" type="button" title="Translate page or selection" aria-label="Translate">
+            文A
+          </button>
+          <button id="reader-podcast-btn" class="icon-btn" type="button" title="Listen like a podcast" aria-label="Listen like a podcast">
+            🎧
+          </button>
+          <button id="reader-settings-btn" class="icon-btn text-settings-trigger" type="button" title="Display, Text Size &amp; Page Settings" aria-label="Reading Settings">
+            Aa
+          </button>
+        </div>
+      </header>
+
+      <!-- Floating Zoom Pill (visible when controls appear) -->
+      <div class="zoom-floating-bar" aria-label="Zoom controls">
+        <button id="zoom-out-btn" class="zoom-btn" type="button" title="Zoom Out" aria-label="Zoom Out">−</button>
+        <button id="zoom-reset-btn" class="zoom-readout" type="button" title="Reset Zoom to 100%">100%</button>
+        <button id="zoom-in-btn" class="zoom-btn" type="button" title="Zoom In" aria-label="Zoom In">+</button>
+      </div>
+
+      <!-- Full-Screen Main Reading Area -->
+      <main id="reader-stage" class="reader-stage">
+        <button id="nav-prev-zone" class="page-tap-zone left" type="button" aria-label="Previous page"></button>
+        <button id="nav-next-zone" class="page-tap-zone right" type="button" aria-label="Next page"></button>
+
+        <div id="page-zoom-scroll" class="page-zoom-scroll">
+          <div id="page-book-frame" class="page-book-frame">
+            <div class="book-spine-shadow" aria-hidden="true"></div>
+
+            <!-- Active visible page -->
+            <div id="active-page-surface" class="page-surface">
+              <div id="text-page-content" class="text-page-content" data-size="0"></div>
+              <div id="visual-page-content" class="visual-page-content" hidden>
+                <canvas id="pdf-page-canvas"></canvas>
+                <img id="jpeg-page-img" alt="Book page" hidden />
+              </div>
+            </div>
+
+            <!-- Animated 3D turning leaf overlay -->
+            <div id="page-turn-leaf" class="page-turn-leaf" hidden aria-hidden="true">
+              <div class="turn-leaf-front" id="turn-leaf-front"></div>
+              <div class="turn-leaf-back" id="turn-leaf-back"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Subtle bottom page indicator during distraction-free full-screen reading -->
+        <div id="immersive-page-hint" class="immersive-page-hint" aria-hidden="true">Page 1 of 1 · 0%</div>
+
+        <!-- Text Selection Popover (Highlight / Note / Translate / Listen) -->
+        <div id="selection-toolbar" class="selection-toolbar" hidden>
+          <button id="sel-highlight-btn" type="button">Highlight</button>
+          <button id="sel-note-btn" type="button">Note</button>
+          <button id="sel-translate-btn" type="button">Translate</button>
+          <button id="sel-listen-btn" type="button">Listen</button>
+        </div>
+      </main>
+
+      <!-- Bottom Reader Scrubber (visible when screen is touched) -->
+      <footer class="reader-footer">
+        <div class="footer-nav-row">
+          <button id="prev-page-btn" class="ghost-btn" type="button">‹ Prev</button>
+          <div class="scrubber-wrap">
+            <input id="page-scrubber" type="range" min="1" max="1" value="1" aria-label="Page slider" />
+            <div class="scrubber-labels">
+              <span id="footer-page-label">Page 1 of 1</span>
+              <span id="footer-percent-label">0%</span>
+            </div>
+          </div>
+          <button id="next-page-btn" class="ghost-btn" type="button">Next ›</button>
+        </div>
+      </footer>
+
+      <!-- Docked Podcast Audio Player Bar -->
+      <div id="podcast-bar" class="podcast-bar" hidden aria-label="Podcast audio player">
+        <div class="podcast-top-row">
+          <img id="podcast-cover-thumb" class="podcast-thumb" src="" alt="" />
+          <div class="podcast-info">
+            <strong id="podcast-book-name">Listening</strong>
+            <span id="podcast-status-text" class="muted-text">Ready to play</span>
+          </div>
+          <button id="podcast-close-btn" class="icon-btn small-icon" type="button" aria-label="Close podcast player">✕</button>
+        </div>
+        <div class="podcast-controls-row">
+          <button id="podcast-prev-btn" class="pod-btn" type="button" title="Previous sentence / 15s back">↺ 15s</button>
+          <button id="podcast-play-btn" class="pod-play-btn" type="button" aria-label="Play or Pause">▶</button>
+          <button id="podcast-next-btn" class="pod-btn" type="button" title="Next sentence / 15s forward">15s ↻</button>
+          <button id="podcast-speed-btn" class="pod-chip" type="button" title="Playback speed">1.0×</button>
+          <select id="podcast-voice-select" class="pod-voice-select" aria-label="Narrator voice"></select>
+        </div>
+      </div>
+
+      <!-- Table of Contents, Bookmarks & Notes Drawer -->
+      <div id="toc-sheet" class="sheet-overlay" hidden>
+        <div class="sheet-panel" role="dialog" aria-label="Contents, Bookmarks and Notes">
+          <div class="sheet-header">
+            <h3>Book Index &amp; Notes</h3>
+            <button id="close-toc-btn" class="icon-btn small-icon" type="button" aria-label="Close contents">✕</button>
+          </div>
+
+          <div class="triple-tabs" role="tablist">
+            <button id="tab-toc" class="seg-btn active" type="button">Contents</button>
+            <button id="tab-notes" class="seg-btn" type="button">Notes</button>
+            <button id="tab-marks" class="seg-btn" type="button">Bookmarks</button>
+          </div>
+
+          <div id="toc-panel" class="drawer-tab-panel">
+            <div id="toc-list" class="marks-list tall-list"></div>
+          </div>
+
+          <div id="notes-panel" class="drawer-tab-panel" hidden>
+            <form id="add-note-form" class="note-compose-form">
+              <p id="note-quote-preview" class="note-quote-preview" hidden></p>
+              <textarea id="note-text-input" rows="2" placeholder="Write a personal note for this page..."></textarea>
+              <button class="primary-btn compact-btn" type="submit">Save Note</button>
+            </form>
+            <div id="notes-list" class="marks-list"></div>
+          </div>
+
+          <div id="marks-panel" class="drawer-tab-panel" hidden>
+            <div id="drawer-marks-list" class="marks-list tall-list"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Aa Reading Settings Drawer / Modal -->
+      <div id="settings-sheet" class="sheet-overlay" hidden>
+        <div class="sheet-panel" role="dialog" aria-label="Reading Settings">
+          <div class="sheet-header">
+            <h3>Reading Settings</h3>
+            <button id="close-settings-btn" class="icon-btn small-icon" type="button" aria-label="Close settings">✕</button>
+          </div>
+
+          <div class="setting-block">
+            <span class="setting-label">Theme</span>
+            <div class="segmented-control">
+              <button id="set-theme-light" class="seg-btn" type="button">Light Paper</button>
+              <button id="set-theme-dark" class="seg-btn" type="button">Dark Ink</button>
+            </div>
+          </div>
+
+          <div class="setting-block">
+            <div class="setting-row-head">
+              <span class="setting-label">Text Size</span>
+              <span id="text-size-readout" class="setting-value">Default (0)</span>
+            </div>
+            <div class="text-size-stepper" role="group" aria-label="Text size levels">
+              <button class="size-step-btn" data-size="-2" type="button">-2</button>
+              <button class="size-step-btn" data-size="-1" type="button">-1</button>
+              <button class="size-step-btn" data-size="0" type="button">Default</button>
+              <button class="size-step-btn" data-size="1" type="button">+1</button>
+              <button class="size-step-btn" data-size="2" type="button">+2</button>
+            </div>
+          </div>
+
+          <div class="setting-block" id="view-mode-block">
+            <span class="setting-label">Page View</span>
+            <div class="segmented-control">
+              <button id="mode-text-btn" class="seg-btn" type="button">Kindle Text</button>
+              <button id="mode-original-btn" class="seg-btn" type="button">Original Page</button>
+            </div>
+          </div>
+
+          <div class="setting-block switch-row">
+            <div>
+              <span class="setting-label">Page Turn Animation</span>
+              <p class="setting-hint">Realistic paper flip when turning pages (turn off for instant switch)</p>
+            </div>
+            <label class="switch">
+              <input id="page-turn-toggle" type="checkbox" checked />
+              <span class="slider"></span>
+            </label>
+          </div>
+        </div>
+      </div>
+
+      <!-- Translate Drawer -->
+      <div id="translate-sheet" class="sheet-overlay" hidden>
+        <div class="sheet-panel" role="dialog" aria-label="Translate">
+          <div class="sheet-header">
+            <h3>Translate</h3>
+            <button id="close-translate-btn" class="icon-btn small-icon" type="button" aria-label="Close translate">✕</button>
+          </div>
+          <div class="translate-controls">
+            <label for="translate-lang-select">Translate into:</label>
+            <select id="translate-lang-select">
+              <option value="hi">Hindi (हिन्दी)</option>
+              <option value="mr">Marathi (मराठी)</option>
+              <option value="bn">Bengali (বাংলা)</option>
+              <option value="ta">Tamil (தமிழ்)</option>
+              <option value="te">Telugu (తెలుగు)</option>
+              <option value="gu">Gujarati (ગુજરાતી)</option>
+              <option value="pa">Punjabi (ਪੰਜਾਬੀ)</option>
+              <option value="ur">Urdu (اردو)</option>
+              <option value="es">Spanish (Español)</option>
+              <option value="fr">French (Français)</option>
+              <option value="de">German (Deutsch)</option>
+              <option value="ar">Arabic (العربية)</option>
+              <option value="pt">Portuguese (Português)</option>
+              <option value="ja">Japanese (日本語)</option>
+              <option value="en">English</option>
+            </select>
+            <button id="run-translate-btn" class="primary-btn compact-btn" type="button">Translate</button>
+          </div>
+          <div class="translate-source-box">
+            <span class="mini-label">Original Text</span>
+            <p id="translate-source-text"></p>
+          </div>
+          <div class="translate-result-box">
+            <div class="translate-result-head">
+              <span class="mini-label">Translation</span>
+              <div class="translate-action-row">
+                <button id="apply-translation-btn" class="ghost-btn tiny-btn" type="button" disabled>📖 Read on Page</button>
+                <button id="speak-translation-btn" class="ghost-btn tiny-btn" type="button">🔊 Listen</button>
+              </div>
+            </div>
+            <p id="translate-output-text">Tap Translate to convert...</p>
+            <p id="translate-engine-note" class="muted-note" hidden></p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== FOUNDER ADD BOOK MODAL ==================== -->
+    <div id="add-book-modal" class="sheet-overlay" hidden>
+      <div class="sheet-panel upload-panel" role="dialog" aria-label="Add Book to library">
+        <div class="sheet-header">
+          <h3>Add Book to library</h3>
+          <button id="close-add-book-btn" class="icon-btn small-icon" type="button" aria-label="Close add book">✕</button>
+        </div>
+
+        <form id="add-book-form" class="upload-form">
+          <div class="segmented-control">
+            <button id="fmt-pdf-btn" class="seg-btn active" type="button">PDF Book</button>
+            <button id="fmt-jpeg-btn" class="seg-btn" type="button">JPEG / Image Pages</button>
+          </div>
+
+          <div class="upload-preview-row">
+            <div class="cover-preview-box">
+              <img id="upload-cover-preview" alt="Front cover preview" hidden />
+              <span id="upload-cover-placeholder">Front page preview</span>
+            </div>
+            <div class="upload-meta-fields">
+              <div class="field">
+                <label for="book-title-input">Book Title</label>
+                <input id="book-title-input" type="text" placeholder="Enter book title" required />
+              </div>
+              <div class="field">
+                <label for="book-author-input">Author</label>
+                <input id="book-author-input" type="text" placeholder="Author name (optional)" />
+              </div>
+              <div class="field">
+                <label for="book-category-input">Category / Collection</label>
+                <select id="book-category-input">
+                  <option value="General">General</option>
+                  <option value="Fiction">Fiction</option>
+                  <option value="Self-Growth">Self-Growth</option>
+                  <option value="Study">Study &amp; Textbooks</option>
+                  <option value="Business">Business</option>
+                  <option value="Biography">Biography</option>
+                  <option value="History">History</option>
+                </select>
+              </div>
+            </div>
+          </div>
+
+          <div id="pdf-input-group" class="field">
+            <label for="pdf-file-input">Select PDF File</label>
+            <input id="pdf-file-input" type="file" accept="application/pdf,.pdf" />
+            <p id="pdf-file-status" class="setting-hint">Page 1 of the PDF will automatically become the shelf cover.</p>
+          </div>
+
+          <div id="jpeg-input-group" class="field" hidden>
+            <label for="jpeg-files-input">Select JPEG / Image Page(s)</label>
+            <input id="jpeg-files-input" type="file" accept="image/jpeg,image/jpg,image/png,image/webp,.jpg,.jpeg,.png" multiple />
+            <p id="jpeg-file-status" class="setting-hint">First image becomes the book cover; select multiple images for multi-page books.</p>
+          </div>
+
+          <p id="upload-error" class="form-error" hidden></p>
+          <button id="upload-submit-btn" class="primary-btn full-btn" type="submit">Publish Book to library</button>
+        </form>
+      </div>
+    </div>
+
+    <!-- Global Toast -->
+    <div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>

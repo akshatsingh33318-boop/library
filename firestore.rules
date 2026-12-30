@@ -1,0 +1,308 @@
+rules_version = '2';
+
+// Assumed Data Model:
+// - /users/{userId}: Reader profile { uid, displayName, photoURL?, role ('founder'|'reader'), createdAt, updatedAt }
+// - /users_private/{userId}: Owner-only PII { uid, name, phone, email, updatedAt }
+// - /books/{bookId}: Catalog book metadata { id, ownerId, title, author, category, type ('pdf'|'images'), pageCount, fileSizeBytes?, chunkCount, textBatchCount, coverDataUrl?, isSample?, toc?, createdAt, updatedAt }
+// - /bookChunks/{chunkId}: Binary PDF slices / JPEG pages { bookId, ownerId, chunkIndex, mime, data }
+// - /bookTexts/{textId}: Extracted/OCR page text batches { bookId, ownerId, batchIndex, pages }
+// - /readerPrefs/{userId}: Reader settings { ownerId, theme, fontSize, pageFlipAnim, translateLang, playbackRate, updatedAt }
+// - /readingStates/{stateId} (ID: ${uid}__${bookId}): { ownerId, bookId, currentPage, totalPages, zoom, bookmarkCount, highlightCount, noteCount, updatedAt }
+// - /readingStates/{stateId}/bookmarks/{bookmarkId}: { ownerId, page, updatedAt }
+// - /readingStates/{stateId}/highlights/{highlightId}: { ownerId, id, page, text, updatedAt }
+// - /readingStates/{stateId}/notes/{noteId}: { ownerId, id, page, quote, text, createdAt, updatedAt }
+//
+// Access Matrix:
+// - /users/{userId}: get: isOwner(userId) || isAdmin(); list: isAdmin(); create, update: isOwner(userId) || isAdmin() (only isAdmin() can assign role=='founder'); delete: isOwner(userId) || isAdmin()
+// - /users_private/{userId}: get: isOwner(userId) || isAdmin(); list: isAdmin(); create, update, delete: isOwner(userId) || isAdmin()
+// - /books/{bookId}, /bookChunks/{chunkId}, /bookTexts/{textId}: get, list: isAuthenticated(); create, update, delete: isAdmin()
+// - /readerPrefs/{userId}: get, list, create, update, delete: isOwner(userId)
+// - /readingStates/{stateId} and nested bookmarks/highlights/notes: strictly bound to ${uid}__ prefix & ownerId == request.auth.uid (safe resource == null get check)
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated()
+        && request.auth.token.get('email', '') == 'akshatsingh20032@gmail.com'
+        && request.auth.token.get('email_verified', false) == true;
+    }
+
+    function isOwnReadingStateId(stateId) {
+      return isAuthenticated()
+        && stateId.size() > request.auth.uid.size() + 2
+        && stateId[0 : request.auth.uid.size() + 2] == request.auth.uid + '__';
+    }
+
+    function areImmutableFieldsUnchanged(fields) {
+      return !request.resource.data.diff(resource.data).affectedKeys().hasAny(fields);
+    }
+
+    function isValidEmail(email) {
+      return email is string
+        && email.size() <= 320
+        && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+[.][a-zA-Z]{2,}$");
+    }
+
+    function isValidUrl(url) {
+      return url is string
+        && url.size() <= 2048
+        && (url == '' || url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+
+    function isValidUserPublic(data) {
+      return data.keys().hasAll(['uid', 'displayName', 'role', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'displayName', 'photoURL', 'role', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 100
+        && (!('photoURL' in data) || isValidUrl(data.photoURL))
+        && data.role in ['founder', 'reader']
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUserPrivate(data) {
+      return data.keys().hasAll(['uid', 'name', 'phone', 'email', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'name', 'phone', 'email', 'updatedAt'])
+        && data.uid is string && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 100
+        && data.phone is string && data.phone.size() >= 7 && data.phone.size() <= 24
+        && isValidEmail(data.email)
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBook(data) {
+      return data.keys().hasAll(['id', 'ownerId', 'title', 'author', 'category', 'type', 'pageCount', 'chunkCount', 'textBatchCount', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'ownerId', 'title', 'author', 'category', 'type', 'pageCount', 'fileSizeBytes', 'chunkCount', 'textBatchCount', 'coverDataUrl', 'isSample', 'toc', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 120
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.title is string && data.title.size() >= 1 && data.title.size() <= 200
+        && data.author is string && data.author.size() <= 150
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 60
+        && data.type in ['pdf', 'images']
+        && data.pageCount is int && data.pageCount >= 1 && data.pageCount <= 5000
+        && (!('fileSizeBytes' in data) || (data.fileSizeBytes is int && data.fileSizeBytes >= 0 && data.fileSizeBytes <= 200000000))
+        && data.chunkCount is int && data.chunkCount >= 0 && data.chunkCount <= 5000
+        && data.textBatchCount is int && data.textBatchCount >= 0 && data.textBatchCount <= 400
+        && (!('coverDataUrl' in data) || (data.coverDataUrl is string && data.coverDataUrl.size() <= 450000))
+        && (!('isSample' in data) || data.isSample is bool)
+        && (!('toc' in data) || (data.toc is list && data.toc.size() <= 150))
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBookChunk(data) {
+      return data.keys().hasAll(['bookId', 'ownerId', 'chunkIndex', 'mime', 'data'])
+        && data.keys().hasOnly(['bookId', 'ownerId', 'chunkIndex', 'mime', 'data'])
+        && data.bookId is string && data.bookId.size() >= 1 && data.bookId.size() <= 120
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.chunkIndex is int && data.chunkIndex >= 0 && data.chunkIndex <= 5000
+        && data.mime is string && data.mime.size() >= 3 && data.mime.size() <= 64
+        && data.data is string && data.data.size() >= 1 && data.data.size() <= 750000;
+    }
+
+    function isValidBookText(data) {
+      return data.keys().hasAll(['bookId', 'ownerId', 'batchIndex', 'pages'])
+        && data.keys().hasOnly(['bookId', 'ownerId', 'batchIndex', 'pages'])
+        && data.bookId is string && data.bookId.size() >= 1 && data.bookId.size() <= 120
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.batchIndex is int && data.batchIndex >= 0 && data.batchIndex <= 400
+        && data.pages is list && data.pages.size() >= 1 && data.pages.size() <= 25;
+    }
+
+    function isValidReaderPrefs(data) {
+      return data.keys().hasAll(['ownerId', 'theme', 'fontSize', 'pageFlipAnim', 'translateLang', 'playbackRate', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'theme', 'fontSize', 'pageFlipAnim', 'translateLang', 'playbackRate', 'updatedAt'])
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.theme in ['light', 'dark']
+        && data.fontSize is int && data.fontSize >= -2 && data.fontSize <= 2
+        && data.pageFlipAnim is bool
+        && data.translateLang is string && data.translateLang.size() >= 2 && data.translateLang.size() <= 16
+        && data.playbackRate is number && data.playbackRate >= 0.5 && data.playbackRate <= 3.0
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidReadingState(data) {
+      return data.keys().hasAll(['ownerId', 'bookId', 'currentPage', 'totalPages', 'zoom', 'bookmarkCount', 'highlightCount', 'noteCount', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'bookId', 'currentPage', 'totalPages', 'zoom', 'bookmarkCount', 'highlightCount', 'noteCount', 'updatedAt'])
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.bookId is string && data.bookId.size() >= 1 && data.bookId.size() <= 120
+        && data.currentPage is int && data.currentPage >= 1 && data.currentPage <= 10000
+        && data.totalPages is int && data.totalPages >= 1 && data.totalPages <= 10000
+        && data.zoom is number && data.zoom >= 0.5 && data.zoom <= 3.0
+        && data.bookmarkCount is int && data.bookmarkCount >= 0 && data.bookmarkCount <= 500
+        && data.highlightCount is int && data.highlightCount >= 0 && data.highlightCount <= 1000
+        && data.noteCount is int && data.noteCount >= 0 && data.noteCount <= 1000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBookmarkItem(data) {
+      return data.keys().hasAll(['ownerId', 'page', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'page', 'updatedAt'])
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.page is int && data.page >= 1 && data.page <= 10000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidHighlightItem(data) {
+      return data.keys().hasAll(['ownerId', 'id', 'page', 'text', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'id', 'page', 'text', 'updatedAt'])
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 80
+        && data.page is int && data.page >= 1 && data.page <= 10000
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 1000
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidNoteItem(data) {
+      return data.keys().hasAll(['ownerId', 'id', 'page', 'quote', 'text', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['ownerId', 'id', 'page', 'quote', 'text', 'createdAt', 'updatedAt'])
+        && data.ownerId is string && data.ownerId.size() >= 1 && data.ownerId.size() <= 128
+        && data.id is string && data.id.size() >= 1 && data.id.size() <= 80
+        && data.page is int && data.page >= 1 && data.page <= 10000
+        && data.quote is string && data.quote.size() <= 1000
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 4000
+        && data.createdAt is string && data.createdAt.size() >= 1 && data.createdAt.size() <= 64
+        && data.updatedAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isOwner(userId)
+        && request.resource.data.uid == userId
+        && request.resource.data.uid == request.auth.uid
+        && isValidUserPublic(request.resource.data)
+        && (request.resource.data.role == 'reader' || (isAdmin() && request.resource.data.role == 'founder'));
+      allow update: if (isOwner(userId) || isAdmin())
+        && isValidUserPublic(request.resource.data)
+        && areImmutableFieldsUnchanged(['uid', 'createdAt'])
+        && (isAdmin() || areImmutableFieldsUnchanged(['role']));
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+
+    match /users_private/{userId} {
+      allow get: if isOwner(userId) || isAdmin();
+      allow list: if isAdmin();
+      allow create: if isOwner(userId)
+        && request.resource.data.uid == userId
+        && request.resource.data.uid == request.auth.uid
+        && (isAdmin() || request.resource.data.email == request.auth.token.get('email', ''))
+        && isValidUserPrivate(request.resource.data);
+      allow update: if (isOwner(userId) || isAdmin())
+        && areImmutableFieldsUnchanged(['uid'])
+        && (isAdmin() || request.resource.data.email == request.auth.token.get('email', ''))
+        && isValidUserPrivate(request.resource.data);
+      allow delete: if isOwner(userId) || isAdmin();
+    }
+
+    match /books/{bookId} {
+      allow get, list: if isAuthenticated();
+      allow create: if isAdmin()
+        && request.resource.data.ownerId == request.auth.uid
+        && request.resource.data.id == bookId
+        && isValidBook(request.resource.data);
+      allow update: if isAdmin()
+        && areImmutableFieldsUnchanged(['id', 'ownerId', 'createdAt'])
+        && isValidBook(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /bookChunks/{chunkId} {
+      allow get, list: if isAuthenticated();
+      allow create: if isAdmin()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidBookChunk(request.resource.data);
+      allow update: if isAdmin()
+        && areImmutableFieldsUnchanged(['bookId', 'ownerId', 'chunkIndex'])
+        && isValidBookChunk(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /bookTexts/{textId} {
+      allow get, list: if isAuthenticated();
+      allow create: if isAdmin()
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidBookText(request.resource.data);
+      allow update: if isAdmin()
+        && areImmutableFieldsUnchanged(['bookId', 'ownerId', 'batchIndex'])
+        && isValidBookText(request.resource.data);
+      allow delete: if isAdmin();
+    }
+
+    match /readerPrefs/{userId} {
+      allow get, list, delete: if isOwner(userId);
+      allow create: if isOwner(userId)
+        && request.resource.data.ownerId == request.auth.uid
+        && isValidReaderPrefs(request.resource.data);
+      allow update: if isOwner(userId)
+        && areImmutableFieldsUnchanged(['ownerId'])
+        && isValidReaderPrefs(request.resource.data);
+    }
+
+    match /readingStates/{stateId} {
+      allow get: if isAuthenticated()
+        && ((resource != null && resource.data.ownerId == request.auth.uid)
+            || (resource == null && isOwnReadingStateId(stateId)));
+      allow list: if isAuthenticated() && resource.data.ownerId == request.auth.uid;
+      allow create: if isAuthenticated()
+        && request.resource.data.ownerId == request.auth.uid
+        && stateId == request.auth.uid + '__' + request.resource.data.bookId
+        && isValidReadingState(request.resource.data);
+      allow update: if isAuthenticated()
+        && resource.data.ownerId == request.auth.uid
+        && areImmutableFieldsUnchanged(['ownerId', 'bookId'])
+        && isValidReadingState(request.resource.data);
+      allow delete: if isAuthenticated() && resource != null && resource.data.ownerId == request.auth.uid;
+
+      match /bookmarks/{bookmarkId} {
+        allow get: if isOwnReadingStateId(stateId)
+          && (resource == null || resource.data.ownerId == request.auth.uid);
+        allow list: if isOwnReadingStateId(stateId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwnReadingStateId(stateId)
+          && request.resource.data.ownerId == request.auth.uid
+          && isValidBookmarkItem(request.resource.data);
+        allow update: if isOwnReadingStateId(stateId)
+          && resource.data.ownerId == request.auth.uid
+          && areImmutableFieldsUnchanged(['ownerId'])
+          && isValidBookmarkItem(request.resource.data);
+        allow delete: if isOwnReadingStateId(stateId) && resource != null && resource.data.ownerId == request.auth.uid;
+      }
+
+      match /highlights/{highlightId} {
+        allow get: if isOwnReadingStateId(stateId)
+          && (resource == null || resource.data.ownerId == request.auth.uid);
+        allow list: if isOwnReadingStateId(stateId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwnReadingStateId(stateId)
+          && request.resource.data.ownerId == request.auth.uid
+          && isValidHighlightItem(request.resource.data);
+        allow update: if isOwnReadingStateId(stateId)
+          && resource.data.ownerId == request.auth.uid
+          && areImmutableFieldsUnchanged(['ownerId', 'id'])
+          && isValidHighlightItem(request.resource.data);
+        allow delete: if isOwnReadingStateId(stateId) && resource != null && resource.data.ownerId == request.auth.uid;
+      }
+
+      match /notes/{noteId} {
+        allow get: if isOwnReadingStateId(stateId)
+          && (resource == null || resource.data.ownerId == request.auth.uid);
+        allow list: if isOwnReadingStateId(stateId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isOwnReadingStateId(stateId)
+          && request.resource.data.ownerId == request.auth.uid
+          && isValidNoteItem(request.resource.data);
+        allow update: if isOwnReadingStateId(stateId)
+          && resource.data.ownerId == request.auth.uid
+          && areImmutableFieldsUnchanged(['ownerId', 'id', 'createdAt'])
+          && isValidNoteItem(request.resource.data);
+        allow delete: if isOwnReadingStateId(stateId) && resource != null && resource.data.ownerId == request.auth.uid;
+      }
+    }
+  }
+}

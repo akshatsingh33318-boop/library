@@ -1,0 +1,371 @@
+{
+  "entities": {
+    "UserPublic": {
+      "title": "UserPublic",
+      "description": "PII-free reader profile",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching document ID",
+          "maxLength": 128
+        },
+        "displayName": {
+          "type": "string",
+          "description": "Reader display name",
+          "maxLength": 100
+        },
+        "photoURL": {
+          "type": "string",
+          "description": "Profile avatar URL",
+          "maxLength": 2048
+        },
+        "role": {
+          "type": "string",
+          "description": "User role: founder or reader",
+          "pattern": "^(founder|reader)$"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Server update timestamp"
+        }
+      },
+      "required": ["uid", "displayName", "role", "createdAt", "updatedAt"]
+    },
+    "UserPrivate": {
+      "title": "UserPrivate",
+      "description": "Private user profile containing phone number and email",
+      "type": "object",
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Firebase Auth UID matching document ID",
+          "maxLength": 128
+        },
+        "name": {
+          "type": "string",
+          "description": "Full name",
+          "maxLength": 100
+        },
+        "phone": {
+          "type": "string",
+          "description": "Phone number",
+          "maxLength": 24
+        },
+        "email": {
+          "type": "string",
+          "description": "Account email",
+          "maxLength": 320
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Server update timestamp"
+        }
+      },
+      "required": ["uid", "name", "phone", "email", "updatedAt"]
+    },
+    "Book": {
+      "title": "Book",
+      "description": "Catalog book metadata and cover thumbnail published by Founder",
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique book slug/ID",
+          "maxLength": 120
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Founder UID",
+          "maxLength": 128
+        },
+        "title": {
+          "type": "string",
+          "description": "Book title",
+          "maxLength": 200
+        },
+        "author": {
+          "type": "string",
+          "description": "Book author",
+          "maxLength": 150
+        },
+        "category": {
+          "type": "string",
+          "description": "Bookshelf category",
+          "maxLength": 60
+        },
+        "type": {
+          "type": "string",
+          "description": "Format: pdf or images",
+          "pattern": "^(pdf|images)$"
+        },
+        "pageCount": {
+          "type": "integer",
+          "description": "Total number of pages"
+        },
+        "fileSizeBytes": {
+          "type": "integer",
+          "description": "Total byte size"
+        },
+        "chunkCount": {
+          "type": "integer",
+          "description": "Number of Firestore content chunks"
+        },
+        "textBatchCount": {
+          "type": "integer",
+          "description": "Number of Firestore extracted page text batches"
+        },
+        "coverDataUrl": {
+          "type": "string",
+          "description": "Compressed front-cover image data URI or sample path",
+          "maxLength": 450000
+        },
+        "isSample": {
+          "type": "boolean",
+          "description": "Whether the book is the bundled sample edition"
+        },
+        "toc": {
+          "type": "array",
+          "description": "Table of contents entries"
+        },
+        "createdAt": {
+          "type": "string",
+          "description": "Server creation timestamp"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Server update timestamp"
+        }
+      },
+      "required": ["id", "ownerId", "title", "author", "category", "type", "pageCount", "chunkCount", "textBatchCount", "createdAt", "updatedAt"]
+    },
+    "BookChunk": {
+      "title": "BookChunk",
+      "description": "Chunked PDF binary slice or JPEG image page stored safely under 1 MiB",
+      "type": "object",
+      "properties": {
+        "bookId": {
+          "type": "string",
+          "description": "Parent book ID",
+          "maxLength": 120
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Founder UID",
+          "maxLength": 128
+        },
+        "chunkIndex": {
+          "type": "integer",
+          "description": "0-based chunk or page index"
+        },
+        "mime": {
+          "type": "string",
+          "description": "MIME type (application/pdf or image/jpeg)",
+          "maxLength": 64
+        },
+        "data": {
+          "type": "string",
+          "description": "Base64 payload chunk",
+          "maxLength": 750000
+        }
+      },
+      "required": ["bookId", "ownerId", "chunkIndex", "mime", "data"]
+    },
+    "BookText": {
+      "title": "BookText",
+      "description": "Extracted or OCR page text batches for Kindle view, translate, and podcast audio",
+      "type": "object",
+      "properties": {
+        "bookId": {
+          "type": "string",
+          "description": "Parent book ID",
+          "maxLength": 120
+        },
+        "ownerId": {
+          "type": "string",
+          "description": "Founder UID",
+          "maxLength": 128
+        },
+        "batchIndex": {
+          "type": "integer",
+          "description": "0-based batch index"
+        },
+        "pages": {
+          "type": "array",
+          "description": "Array of page text strings"
+        }
+      },
+      "required": ["bookId", "ownerId", "batchIndex", "pages"]
+    },
+    "ReaderPrefs": {
+      "title": "ReaderPrefs",
+      "description": "Per-user reader preferences synced across devices",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID",
+          "maxLength": 128
+        },
+        "theme": {
+          "type": "string",
+          "description": "Theme: light or dark",
+          "pattern": "^(light|dark)$"
+        },
+        "fontSize": {
+          "type": "integer",
+          "description": "Discrete text size level from -2 to 2"
+        },
+        "pageFlipAnim": {
+          "type": "boolean",
+          "description": "Enable 3D page flip animation"
+        },
+        "translateLang": {
+          "type": "string",
+          "description": "Preferred target translation language code",
+          "maxLength": 16
+        },
+        "playbackRate": {
+          "type": "number",
+          "description": "Podcast narration speed"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Server update timestamp"
+        }
+      },
+      "required": ["ownerId", "theme", "fontSize", "pageFlipAnim", "translateLang", "playbackRate", "updatedAt"]
+    },
+    "ReadingState": {
+      "title": "ReadingState",
+      "description": "Per-user per-book scalar reading progress and item counts",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Owner Firebase Auth UID",
+          "maxLength": 128
+        },
+        "bookId": {
+          "type": "string",
+          "description": "Book ID",
+          "maxLength": 120
+        },
+        "currentPage": {
+          "type": "integer",
+          "description": "Current reading page (1-indexed)"
+        },
+        "totalPages": {
+          "type": "integer",
+          "description": "Known total page count"
+        },
+        "zoom": {
+          "type": "number",
+          "description": "Reader zoom scale"
+        },
+        "bookmarkCount": {
+          "type": "integer",
+          "description": "Number of saved bookmarks"
+        },
+        "highlightCount": {
+          "type": "integer",
+          "description": "Number of saved highlights"
+        },
+        "noteCount": {
+          "type": "integer",
+          "description": "Number of saved notes"
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Server update timestamp"
+        }
+      },
+      "required": ["ownerId", "bookId", "currentPage", "totalPages", "zoom", "bookmarkCount", "highlightCount", "noteCount", "updatedAt"]
+    },
+    "BookmarkItem": {
+      "title": "BookmarkItem",
+      "description": "Single page bookmark inside reader reading state",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "page": { "type": "integer" },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["ownerId", "page", "updatedAt"]
+    },
+    "HighlightItem": {
+      "title": "HighlightItem",
+      "description": "Single text highlight inside reader reading state",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "id": { "type": "string", "maxLength": 80 },
+        "page": { "type": "integer" },
+        "text": { "type": "string", "maxLength": 1000 },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["ownerId", "id", "page", "text", "updatedAt"]
+    },
+    "NoteItem": {
+      "title": "NoteItem",
+      "description": "Single personal note inside reader reading state",
+      "type": "object",
+      "properties": {
+        "ownerId": { "type": "string", "maxLength": 128 },
+        "id": { "type": "string", "maxLength": 80 },
+        "page": { "type": "integer" },
+        "quote": { "type": "string", "maxLength": 1000 },
+        "text": { "type": "string", "maxLength": 4000 },
+        "createdAt": { "type": "string", "maxLength": 64 },
+        "updatedAt": { "type": "string" }
+      },
+      "required": ["ownerId", "id", "page", "quote", "text", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserPublic",
+      "description": "Owner/Admin reader profiles"
+    },
+    "/users_private/{userId}": {
+      "schema": "UserPrivate",
+      "description": "Owner-only PII profiles (phone, email)"
+    },
+    "/books/{bookId}": {
+      "schema": "Book",
+      "description": "Founder-managed catalog books"
+    },
+    "/bookChunks/{chunkId}": {
+      "schema": "BookChunk",
+      "description": "Chunked book PDF slices and JPEG page images"
+    },
+    "/bookTexts/{textId}": {
+      "schema": "BookText",
+      "description": "Extracted/OCR book page text batches"
+    },
+    "/readerPrefs/{userId}": {
+      "schema": "ReaderPrefs",
+      "description": "Per-user theme, text size, page turn, and narration settings"
+    },
+    "/readingStates/{stateId}": {
+      "schema": "ReadingState",
+      "description": "Per-user reading progress bound to ${uid}__${bookId}"
+    },
+    "/readingStates/{stateId}/bookmarks/{bookmarkId}": {
+      "schema": "BookmarkItem",
+      "description": "Owner page bookmarks"
+    },
+    "/readingStates/{stateId}/highlights/{highlightId}": {
+      "schema": "HighlightItem",
+      "description": "Owner highlighted excerpts"
+    },
+    "/readingStates/{stateId}/notes/{noteId}": {
+      "schema": "NoteItem",
+      "description": "Owner page notes"
+    }
+  }
+}

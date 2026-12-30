@@ -1,0 +1,15 @@
+.git/
+.gitignore
+.env
+.env.*
+.vscode/
+node_modules/.cache/
+android/
+data/
+release/
+scripts/
+*.apk
+*.aab
+*.log
+eslint.config.js
+firestore.rules.test.*
