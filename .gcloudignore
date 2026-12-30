@@ -13,3 +13,5 @@ scripts/
 *.log
 eslint.config.js
 firestore.rules.test.*
+
+# Ignore temp release folder; keep downloads/ in repo only, excluded from Cloud Run

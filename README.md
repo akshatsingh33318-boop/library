@@ -18,7 +18,7 @@ A Kindle-style cross-platform book reader built as an installable **PWA** (for *
 - **Live Web / PWA URL:** `https://library-839998914966.asia-east1.run.app`
 - **Mac (Chrome / Edge / Safari):** Open the live URL and click **Install app** (Chrome/Edge address bar) or **File → Add to Dock** (Safari) to run `library` as a standalone Mac app.
 - **iPhone & iPad (Safari):** Open the live URL → **Share → Add to Home Screen** (`library` launches full-screen like a native app).
-- **Android (`library-android.apk`):** Download `library-android.apk` from Releases or install via **Chrome → Install App** on Android.
+- **Android (`library-android.apk`):** [Download `library-android.apk`](https://github.com/akshatsingh33318-boop/library/raw/main/downloads/library-android.apk) directly on your Android phone, or install via **Chrome → Install App**.
 
 ## Local Development
 
