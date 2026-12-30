@@ -44,7 +44,12 @@
             </svg>
             <span>Continue with Google</span>
           </button>
-          <a id="open-browser-signin-link" class="ghost-btn full-btn" href="#" target="_blank" rel="noopener noreferrer" hidden>Open in Browser to Sign In</a>
+          <div id="webview-signin-notice" class="webview-notice" hidden>
+            <strong>Open in Google Chrome to Sign In</strong>
+            <p>Google blocks sign-in inside in-app browsers (DuckDuckGo / WebView). Tap below to open in Chrome, sign in once, and tap Install App.</p>
+          </div>
+          <a id="open-browser-signin-link" class="primary-btn full-btn" href="https://library-839998914966.asia-east1.run.app" target="_blank" rel="noopener noreferrer" hidden>Open in Chrome to Sign In</a>
+          <button id="copy-app-link-btn" class="ghost-btn full-btn" type="button" hidden>Copy App Link</button>
           <p id="signin-error" class="form-error" hidden></p>
           <p id="offline-auth-hint" class="setting-hint" hidden>Offline mode: connect to the internet once to sign in, then save books for offline reading.</p>
         </div>

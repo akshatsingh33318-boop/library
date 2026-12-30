@@ -162,16 +162,43 @@ class LibraryApp {
     document.getElementById('auth-theme-btn').addEventListener('click', () => this.toggleTheme());
     document.getElementById('shelf-theme-btn').addEventListener('click', () => this.toggleTheme());
 
+    const liveWebUrl = 'https://library-839998914966.asia-east1.run.app';
+    const ua = navigator.userAgent || '';
     const isNative = Boolean(window.Capacitor?.isNativePlatform?.());
-    const standaloneUrl = new URL(
-      isNative ? 'https://library-839998914966.asia-east1.run.app' : window.location.href
-    );
+    const isAndroid = /Android/i.test(ua);
+    const isRestrictedBrowser = /\bwv\b|DuckDuckGo|FBAN|FBAV|Instagram|WhatsApp|Snapchat|Line/i.test(ua);
+
+    const standaloneUrl = new URL(isNative ? liveWebUrl : window.location.href);
     if (standaloneUrl.hostname === '127.0.0.1') standaloneUrl.hostname = 'localhost';
+
+    const chromeIntentUrl = `intent://${standaloneUrl.host}${standaloneUrl.pathname}#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=${encodeURIComponent(liveWebUrl)};end`;
+
+    this.webviewNotice = document.getElementById('webview-signin-notice');
+    this.copyAppLinkBtn = document.getElementById('copy-app-link-btn');
+
     if (this.openBrowserSigninLink) {
-      this.openBrowserSigninLink.href = standaloneUrl.toString();
-      if (window.self !== window.top || isNative) {
-        this.openBrowserSigninLink.hidden = false;
+      this.openBrowserSigninLink.href = isAndroid && !isNative ? chromeIntentUrl : standaloneUrl.toString();
+      if (isAndroid) {
+        this.openBrowserSigninLink.textContent = 'Open in Google Chrome to Sign In';
+      } else {
+        this.openBrowserSigninLink.textContent = 'Open in Browser to Sign In';
       }
+      if (window.self !== window.top || isNative || isRestrictedBrowser) {
+        this.openBrowserSigninLink.hidden = false;
+        if (this.webviewNotice) this.webviewNotice.hidden = false;
+        if (this.copyAppLinkBtn) this.copyAppLinkBtn.hidden = false;
+      }
+    }
+
+    if (this.copyAppLinkBtn) {
+      this.copyAppLinkBtn.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(liveWebUrl);
+          this.showToast('Copied link — paste into Chrome or Safari');
+        } catch {
+          this.showToast(`Open in Chrome: ${liveWebUrl}`);
+        }
+      });
     }
 
     this.googleSigninBtn.addEventListener('click', () => this.handleGoogleSignin());
@@ -252,20 +279,31 @@ class LibraryApp {
     this.signinError.hidden = true;
     this.googleSigninBtn.disabled = true;
     try {
-      await api.signInWithGoogle();
+      await Promise.race([
+        api.signInWithGoogle(),
+        new Promise((_, reject) =>
+          setTimeout(() => reject(Object.assign(new Error('Sign-in popup did not open in this browser.'), { code: 'auth/popup-blocked' })), 18000)
+        )
+      ]);
     } catch (err) {
       const code = String(err?.code || '');
+      const ua = navigator.userAgent || '';
+      const isRestricted = /\bwv\b|DuckDuckGo|FBAN|FBAV|Instagram|WhatsApp/i.test(ua) || Boolean(window.Capacitor?.isNativePlatform?.());
       if (
+        isRestricted ||
         code === 'auth/popup-blocked' ||
         code === 'auth/popup-closed-by-user' ||
         code === 'auth/cancelled-popup-request' ||
-        code === 'auth/unauthorized-domain'
+        code === 'auth/unauthorized-domain' ||
+        code === 'auth/operation-not-supported-in-this-environment'
       ) {
-        if (this.openBrowserSigninLink) {
-          this.openBrowserSigninLink.hidden = false;
-        }
+        if (this.openBrowserSigninLink) this.openBrowserSigninLink.hidden = false;
+        if (this.webviewNotice) this.webviewNotice.hidden = false;
+        if (this.copyAppLinkBtn) this.copyAppLinkBtn.hidden = false;
       }
-      this.signinError.textContent = err?.message || 'Unable to sign in with Google.';
+      this.signinError.textContent = isRestricted
+        ? 'This in-app browser / DuckDuckGo blocks Google Sign-In popups. Tap "Open in Google Chrome to Sign In" below.'
+        : (err?.message || 'Unable to sign in with Google.');
       this.signinError.hidden = false;
     } finally {
       this.googleSigninBtn.disabled = false;

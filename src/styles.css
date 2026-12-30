@@ -1885,4 +1885,23 @@ button, input, select {
   gap: 6px;
 }
 
+.webview-notice {
+  background: var(--accent-soft);
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  padding: 12px 14px;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--text);
+}
+.webview-notice strong {
+  display: block;
+  margin-bottom: 4px;
+  color: var(--accent);
+}
+.webview-notice p {
+  margin: 0;
+  color: var(--muted);
+}
+
 
